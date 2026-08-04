@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspecteur Expert — Système expert Prolog</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #10141a;
+  color: #dce3ec;
+  line-height: 1.5;
+}
+header {
+  background: linear-gradient(135deg, #1b2430, #22303e);
+  border-bottom: 3px solid #d9a13b;
+  padding: 18px 28px;
+}
+header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #f0c96a; }
+header p { margin: 4px 0 0; font-size: 13px; color: #93a4b8; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 28px 60px; }
+section {
+  background: #171d26;
+  border: 1px solid #26303e;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+}
+section h2 {
+  margin: 0 0 12px; font-size: 17px; color: #f0c96a;
+  border-bottom: 1px dashed #33404f; padding-bottom: 8px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 14px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #232d39; }
+th { color: #93a4b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+button {
+  background: #d9a13b; color: #10141a; border: none; border-radius: 6px;
+  padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 13px;
+}
+button:hover { background: #eab65c; }
+button.ghost { background: transparent; color: #93a4b8; border: 1px solid #33404f; }
+button.mini { padding: 3px 9px; font-size: 12px; }
+button.danger { background: #7a2f2f; color: #f3d7d7; }
+button.danger:hover { background: #944040; }
+input, select {
+  background: #0f141b; color: #dce3ec; border: 1px solid #33404f;
+  border-radius: 6px; padding: 8px 10px; font-size: 13px;
+}
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.card {
+  background: #1c242f; border: 1px solid #2a3542; border-radius: 8px;
+  padding: 12px 14px; margin: 10px 0;
+}
+.card h3 { margin: 0 0 6px; font-size: 15px; color: #f0c96a; }
+.card p { margin: 4px 0; font-size: 14px; }
+.badge { padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+.badge.oui { background: #1d4a2e; color: #9fe0b4; }
+.badge.non { background: #4a1d1d; color: #e0a0a0; }
+.suspect { border-left: 4px solid #d9a13b; }
+.etape { border-left: 4px solid #2a6d9b; }
+.warn { color: #e0a0a0; }
+.muted { color: #93a4b8; font-size: 13px; }
+.mobiles ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.actions { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+#resultatEnquete, #resultatExplication { margin-top: 10px; }
+.empty { color: #93a4b8; font-style: italic; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>INSPECTEUR EXPERT</h1>
+  <p>Interface web du système expert d'enquête — moteur SWI-Prolog</p>
+</header>
+<main>
+
+  <section id="faits">
+    <h2>1. Affichage des faits</h2>
+    <table>
+      <thead><tr><th>Victime</th><th>Jour</th><th>Lieu</th><th></th></tr></thead>
+      <tbody id="tVols"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Personne</th><th>Lieu</th><th>Jour</th><th></th></tr></thead>
+      <tbody id="tPresences"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Personne sans argent</th><th></th></tr></thead>
+      <tbody id="tSansArgent"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Personne</th><th>Jalouse de</th><th></th></tr></thead>
+      <tbody id="tJaloux"></tbody>
+    </table>
+    <h3 class="muted">Réponses « non » de l'interrogatoire</h3>
+    <table>
+      <thead><tr><th>Personne non présente</th><th>Lieu</th><th>Jour</th></tr></thead>
+      <tbody id="tNonPresences"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Personne sans argent (nié)</th></tr></thead>
+      <tbody id="tNonSansArgent"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Personne</th><th>Jalouse de (nié)</th></tr></thead>
+      <tbody id="tNonJaloux"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Questions ignorées (« ne sait pas »)</th></tr></thead>
+      <tbody id="tIgnorees"></tbody>
+    </table>
+    <div class="actions">
+      <button class="ghost" onclick="loadFacts()">Rafraîchir les faits</button>
+      <button class="ghost" onclick="reinitialiser()">Réinitialiser la base</button>
+    </div>
+  </section>
+
+  <section id="enquete">
+    <h2>2. Lancement de l'enquête</h2>
+    <p class="muted">Déclenche le moteur d'inférence : recherche des suspects ayant eu opportunité et mobile.</p>
+    <button onclick="lancerEnquete()">Lancer l'enquête</button>
+    <div id="resultatEnquete"></div>
+  </section>
+
+  <section id="explication">
+    <h2>3. Explication du raisonnement</h2>
+    <div class="form-row">
+      <select id="selPersonne"></select>
+      <button onclick="expliquer()">Expliquer</button>
+    </div>
+    <div id="resultatExplication"></div>
+  </section>
+
+  <section id="edition">
+    <h2>4. Édition des faits</h2>
+    <div class="form-row">
+      <select id="selType" onchange="majChamps()">
+        <option value="vol">vol(Victime, Jour, Lieu)</option>
+        <option value="present">present(Personne, Lieu, Jour)</option>
+        <option value="sans_argent">sans_argent(Personne)</option>
+        <option value="jaloux">jaloux(Personne, Cible)</option>
+      </select>
+      <input id="fPersonne" placeholder="Personne">
+      <input id="fCible" placeholder="Cible">
+      <input id="fVictime" placeholder="Victime">
+      <input id="fLieu" placeholder="Lieu">
+      <input id="fJour" placeholder="Jour">
+      <button onclick="ajouter()">Ajouter</button>
+    </div>
+    <p class="muted">Chaque fait affiché ci-dessus comporte un bouton « Retirer ».</p>
+  </section>
+
+  <section id="interrogatoire">
+    <h2>5. Interrogatoire — identification du coupable</h2>
+    <p class="muted">
+      L'inspecteur pose les questions pertinentes : chaque réponse (oui / non)
+      devient un fait de la base et fait évoluer la liste des suspects,
+      jusqu'à l'identification du coupable.
+    </p>
+    <button onclick="demarrerInterrogatoire()">Démarrer l'interrogatoire</button>
+    <div id="resultatInterrogatoire"></div>
+  </section>
+
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+async function json(url, opts) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+function renderTable(tbodyId, rows, editable) {
+  const tb = $(tbodyId);
+  tb.innerHTML = '';
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 99;
+    td.className = 'empty';
+    td.textContent = 'Aucun fait.';
+    tr.appendChild(td);
+    tb.appendChild(tr);
+    return;
+  }
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    for (const cell of row.cells) {
+      const td = document.createElement('td');
+      td.textContent = cell;
+      tr.appendChild(td);
+    }
+    if (editable !== false) {
+      const td = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.className = 'mini danger';
+      btn.textContent = 'Retirer';
+      btn.onclick = () => retirerFait(row.type, row.params);
+      td.appendChild(btn);
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+}
+
+async function loadFacts() {
+  const d = await json('/api/faits');
+  renderTable('tVols', d.vols.map((f) => ({
+    type: 'vol',
+    params: { victime: f.victime, jour: f.jour, lieu: f.lieu },
+    cells: [f.victime, f.jour, f.lieu]
+  })));
+  renderTable('tPresences', d.presences.map((f) => ({
+    type: 'present',
+    params: { personne: f.personne, lieu: f.lieu, jour: f.jour },
+    cells: [f.personne, f.lieu, f.jour]
+  })));
+  renderTable('tSansArgent', d.sans_argent.map((f) => ({
+    type: 'sans_argent',
+    params: { personne: f.personne },
+    cells: [f.personne]
+  })));
+  renderTable('tJaloux', d.jaloux.map((f) => ({
+    type: 'jaloux',
+    params: { personne: f.personne, cible: f.cible },
+    cells: [f.personne, f.cible]
+  })));
+  renderTable('tNonPresences', d.non_presences.map((f) => ({
+    cells: [f.personne, f.lieu, f.jour]
+  })), false);
+  renderTable('tNonSansArgent', d.non_sans_argent.map((f) => ({
+    cells: [f.personne]
+  })), false);
+  renderTable('tNonJaloux', d.non_jaloux.map((f) => ({
+    cells: [f.personne, f.cible]
+  })), false);
+  renderTable('tIgnorees', d.questions_ignorees.map((q) => ({
+    cells: [q]
+  })), false);
+  await chargerPersonnes();
+}
+
+async function chargerPersonnes() {
+  const d = await json('/api/personnes');
+  const sel = $('selPersonne');
+  const current = sel.value;
+  sel.innerHTML = '';
+  for (const p of d.personnes) {
+    const opt = document.createElement('option');
+    opt.value = p;
+    opt.textContent = p;
+    sel.appendChild(opt);
+  }
+  sel.value = d.personnes.includes(current) ? current : (d.personnes[0] || '');
+}
+
+async function lancerEnquete() {
+  const d = await json('/api/enquete');
+  const out = $('resultatEnquete');
+  out.innerHTML = '';
+  if (!d.suspects.length) {
+    out.innerHTML = '<p class="empty">Aucun suspect identifié avec les faits actuels.</p>';
+    return;
+  }
+  for (const s of d.suspects) {
+    const div = document.createElement('div');
+    div.className = 'card suspect';
+    div.innerHTML =
+      '<h3>' + esc(s.nom) + '</h3>' +
+      '<p><strong>Victime :</strong> ' + esc(s.victime) +
+      ' &mdash; <strong>Jour :</strong> ' + esc(s.jour) +
+      ' &mdash; <strong>Lieu :</strong> ' + esc(s.lieu) + '</p>' +
+      '<p><strong>Mobiles retenus :</strong> ' + s.mobiles.map(esc).join(', ') + '</p>';
+    out.appendChild(div);
+  }
+}
+
+async function expliquer() {
+  const nom = $('selPersonne').value;
+  if (!nom) return;
+  const d = await json('/api/explication?nom=' + encodeURIComponent(nom));
+  const out = $('resultatExplication');
+  out.innerHTML = '';
+  if (d.erreur) {
+    out.innerHTML = '<p class="warn">' + esc(d.erreur) + '</p>';
+    return;
+  }
+  const h = document.createElement('h3');
+  const verdict = d.conclusion === 'suspect'
+    ? '<span class="badge oui">SUSPECT</span>'
+    : '<span class="badge non">NON SUSPECT</span>';
+  h.innerHTML = esc(d.nom) + ' &rarr; ' + verdict;
+  out.appendChild(h);
+  for (const e of d.etapes) {
+    const div = document.createElement('div');
+    div.className = 'card etape';
+    const badge = e.suspect
+      ? '<span class="badge oui">suspect</span>'
+      : '<span class="badge non">écarté</span>';
+    let html =
+      '<p><strong>Vol :</strong> ' + esc(e.vol.victime) +
+      ' (' + esc(e.vol.jour) + ', ' + esc(e.vol.lieu) + ') &mdash; ' + badge + '</p>' +
+      '<p><strong>Présence sur les lieux :</strong> ' + (e.present ? 'oui' : 'non') + '</p>';
+    if (e.present) {
+      html += '<div class="mobiles"><ul>' +
+        e.mobiles.map((m) =>
+          '<li>' + esc(m.mobile) + ' : <strong>' + (m.retenu ? 'retenu' : 'non retenu') + '</strong></li>'
+        ).join('') +
+        '</ul></div>';
+    }
+    if (e.exclu_victime) {
+      html += '<p class="warn">Exclu : ' + esc(d.nom) + ' est lui-même la victime de ce vol.</p>';
+    }
+    div.innerHTML = html;
+    out.appendChild(div);
+  }
+}
+
+function majChamps() {
+  const t = $('selType').value;
+  const show = (id, visible) => { $(id).style.display = visible ? '' : 'none'; };
+  show('fPersonne', t === 'present' || t === 'sans_argent' || t === 'jaloux');
+  show('fCible', t === 'jaloux');
+  show('fVictime', t === 'vol');
+  show('fLieu', t === 'vol' || t === 'present');
+  show('fJour', t === 'vol' || t === 'present');
+}
+majChamps();
+
+async function ajouter() {
+  const t = $('selType').value;
+  const val = (id) => $(id).value.trim();
+  const params = { type: t };
+  if (t === 'vol') { params.victime = val('fVictime'); params.jour = val('fJour'); params.lieu = val('fLieu'); }
+  else if (t === 'present') { params.personne = val('fPersonne'); params.lieu = val('fLieu'); params.jour = val('fJour'); }
+  else if (t === 'sans_argent') { params.personne = val('fPersonne'); }
+  else if (t === 'jaloux') { params.personne = val('fPersonne'); params.cible = val('fCible'); }
+  const r = await json('/api/faits/ajouter', { method: 'POST', body: new URLSearchParams(params) });
+  if (!r.ok) { alert(r.erreur || 'Erreur lors de l\'ajout.'); return; }
+  await loadFacts();
+}
+
+async function retirerFait(type, params) {
+  params.type = type;
+  const r = await json('/api/faits/retirer', { method: 'POST', body: new URLSearchParams(params) });
+  if (!r.ok) { alert(r.erreur || 'Erreur lors du retrait.'); }
+  await loadFacts();
+}
+
+async function reinitialiser() {
+  if (!confirm('Réinitialiser la base de faits aux faits d\'origine ?')) return;
+  await json('/api/faits/reinitialiser', { method: 'POST' });
+  await loadFacts();
+}
+
+let questionActuelle = null;
+
+async function demarrerInterrogatoire() {
+  const d = await json('/api/interrogatoire');
+  renderInterrogatoire(d);
+}
+
+async function repondre(reponse) {
+  if (!questionActuelle) return;
+  const q = questionActuelle;
+  const params = { type: q.type, personne: q.personne, reponse: reponse };
+  if (q.lieu) params.lieu = q.lieu;
+  if (q.jour) params.jour = q.jour;
+  if (q.cible) params.cible = q.cible;
+  const d = await json('/api/interrogatoire/repondre', {
+    method: 'POST',
+    body: new URLSearchParams(params)
+  });
+  if (d.erreur) { alert(d.erreur); return; }
+  renderInterrogatoire(d);
+  await loadFacts();
+}
+
+function renderInterrogatoire(d) {
+  const out = $('resultatInterrogatoire');
+  out.innerHTML = '';
+  questionActuelle = d.question;
+
+  if (d.suspects.length) {
+    const h = document.createElement('h3');
+    h.textContent = 'Suspects actuels';
+    out.appendChild(h);
+    for (const s of d.suspects) {
+      const div = document.createElement('div');
+      div.className = 'card suspect';
+      div.innerHTML =
+        '<h3>' + esc(s.nom) + '</h3>' +
+        '<p><strong>Victime :</strong> ' + esc(s.victime) +
+        ' &mdash; <strong>Jour :</strong> ' + esc(s.jour) +
+        ' &mdash; <strong>Lieu :</strong> ' + esc(s.lieu) + '</p>' +
+        '<p><strong>Mobiles :</strong> ' + s.mobiles.map(esc).join(', ') + '</p>';
+      out.appendChild(div);
+    }
+  } else {
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = 'Aucun suspect avec les faits actuels.';
+    out.appendChild(p);
+  }
+
+  if (d.conclusion) {
+    const c = document.createElement('div');
+    if (d.conclusion.statut === 'coupable') {
+      c.className = 'card suspect';
+      c.innerHTML =
+        '<h3>Coupable identifié : ' + esc(d.conclusion.nom) + '</h3>' +
+        '<p><strong>Victime :</strong> ' + esc(d.conclusion.victime) +
+        ' &mdash; <strong>Jour :</strong> ' + esc(d.conclusion.jour) +
+        ' &mdash; <strong>Lieu :</strong> ' + esc(d.conclusion.lieu) + '</p>' +
+        '<p><strong>Mobiles :</strong> ' + d.conclusion.mobiles.map(esc).join(', ') + '</p>' +
+        '<p><span class="badge oui">Affaire résolue</span></p>';
+    } else if (d.conclusion.statut === 'aucun_suspect') {
+      c.className = 'card';
+      c.innerHTML = '<h3>Aucun suspect</h3><p class="warn">Les réponses ont écarté tout le monde. Relancez l\'enquête ou réinitialisez la base.</p>';
+    } else {
+      c.className = 'card';
+      c.innerHTML = '<h3>Plusieurs suspects subsistent</h3><p class="warn">Impossible de trancher avec les faits connus : ' +
+        d.conclusion.suspects.map((s) => esc(s.nom)).join(', ') + '.</p>';
+    }
+    out.appendChild(c);
+  }
+
+  if (d.question) {
+    const q = document.createElement('div');
+    q.className = 'card etape';
+    q.innerHTML =
+      '<p class="muted">Question n°' + (d.restantes) + ' restante(s)</p>' +
+      '<h3 style="color:#dce3ec">' + esc(d.question.texte) + '</h3>' +
+      '<div class="actions">' +
+      '<button onclick="repondre(\'oui\')">Oui</button>' +
+      '<button class="ghost" onclick="repondre(\'non\')">Non</button>' +
+      '<button class="ghost" onclick="repondre(\'nsp\')">Ne sait pas</button>' +
+      '</div>';
+    out.appendChild(q);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadFacts);
+</script>
+</body>
+</html>
